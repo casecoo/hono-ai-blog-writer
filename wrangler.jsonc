@@ -3,6 +3,16 @@
   "name": "blog-generator-api",
   "main": "src/index.ts",
   "compatibility_date": "2025-07-11",
+
+  "account_id": "edc8ba0156b4a01409702e94228ec526",
+  
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "blog-db-json",
+      "database_id": "ded6de85-9680-4212-8a2d-a9cbbae20dea"
+    }
+  ],
   // "compatibility_flags": [
   //   "nodejs_compat"
   // ],
@@ -19,13 +29,6 @@
   //   {
   //     "binding": "MY_BUCKET",
   //     "bucket_name": "my-bucket"
-  //   }
-  // ],
-  // "d1_databases": [
-  //   {
-  //     "binding": "MY_DB",
-  //     "database_name": "my-database",
-  //     "database_id": ""
   //   }
   // ],
   // "ai": {
