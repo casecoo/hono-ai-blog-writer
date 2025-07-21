@@ -13,12 +13,27 @@
       "database_id": "ded6de85-9680-4212-8a2d-a9cbbae20dea"
     }
   ],
+
+  /* Rate limiter settings (A random value was given to namespace_id.
+   The project has not been deployed yet.) 
+  */
+ "unsafe": {
+    "bindings": [
+      {
+        "name": "RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1001",
+        "simple": { "limit": 10, "period": 60 }
+      }
+    ]
+  },
+
+
+
   // "compatibility_flags": [
   //   "nodejs_compat"
   // ],
-  // "vars": {
-  //   "MY_VAR": "my-variable"
-  // },
+
   // "kv_namespaces": [
   //   {
   //     "binding": "MY_KV_NAMESPACE",
