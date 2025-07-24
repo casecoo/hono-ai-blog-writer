@@ -3,9 +3,11 @@ import { blogRoutes } from './routes/blog';
 import { blogGenerationRateLimit } from "./middleware/rate-limit";
 import { validateApiKey } from "./middleware/auth";
 import { corsMiddleware } from "./middleware/cors";
+import { AppContext } from "./types/env";
 
 
-const app = new Hono();
+const app = new Hono<AppContext>();
+
 
 app.use('*', corsMiddleware);
 
