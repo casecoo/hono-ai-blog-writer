@@ -2,15 +2,17 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { Context } from 'hono';
+import type { AppContext } from '~/types/env';
+import type { CreateBlogData, ListBlogQuery } from '~/types/blog-type';
+import { langMap } from '~/utils/language';
+import { AIService } from './ai-service';
+
+export async function createBlogRequest(c: Context<AppContext>, data: CreateBlogData) {
+
+  // Get AI content from Cloudflare AI (throws an error if the response is not OK).
+  const aiContent = await createBlogWithAI(c, data);
 
 
-
-type AppEnv = { Bindings: { DB: D1Database } };
-type CreateBlogData = { productTitle: string; productDescription?: string; language: string; };
-type ListBlogQuery = { limit: number; offset: number; };
-
-
-export async function createBlogRequest(c: Context<AppEnv>, data: CreateBlogData) {
   const db = c.env.DB;
   const newId = crypto.randomUUID();
   const createdAt = new Date().toLocaleString('en-CA', { timeZone: 'Europe/Istanbul', hour12: false }).replace(',','');
@@ -23,14 +25,17 @@ export async function createBlogRequest(c: Context<AppEnv>, data: CreateBlogData
   if (!newRequest) {
     return c.json({ success: false, error: 'Database insertion failed' }, 500);
   }
-
   
+  return c.json({
+    success: true,
+    data: newRequest,
+    aiContent: aiContent
+  }, 201);
 
-  return c.json({ success: true, data: newRequest }, 201);
 }
 
 
-export async function listBlogRequests(c: Context<AppEnv>, queryParams: ListBlogQuery) {
+export async function listBlogRequests(c: Context<AppContext>, queryParams: ListBlogQuery) {
     const db = c.env.DB;
     const { limit, offset } = queryParams;
     const query = 'SELECT * FROM blog_requests ORDER BY createdAt DESC LIMIT ? OFFSET ?';
@@ -38,4 +43,18 @@ export async function listBlogRequests(c: Context<AppEnv>, queryParams: ListBlog
     const { results } = await db.prepare(query).bind(limit, offset).all();
 
     return c.json({ success: true, data: results });
+}
+
+
+export async function createBlogWithAI(c: Context<AppContext>, data: CreateBlogData) {
+  const aiService = new AIService(c);
+  
+  const language = langMap[data.language] || 'Unknown'
+
+  const prompt = `Product: ${data.productTitle}
+${data.productDescription ? `Description: ${data.productDescription}` : ''}
+Language: ${language}`;
+
+  const content = await aiService.generateBlogPost(prompt);
+  return content;
 }

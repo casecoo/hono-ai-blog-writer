@@ -2,10 +2,11 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { createBlogSchema, listBlogSchema } from '~/validation/schemas';
 import { createBlogRequest, listBlogRequests } from '~/services/blog-generator';
+import type { AppContext } from '~/types/env';
 
-type AppEnv = { Bindings: {DB: D1Database}}
 
-export const blogRoutes = new Hono<AppEnv>()
+
+export const blogRoutes = new Hono<AppContext>()
 // List all blog requests
 .get(
     '/',
