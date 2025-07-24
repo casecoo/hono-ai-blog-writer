@@ -5,8 +5,15 @@ export const createBlogSchema = z.object({
     productTitle: z.string().min(5),
     productDescription: z.string().optional(),
     language: z.enum(['tr', 'en', 'fr']).default('tr'),
+    stream: z.boolean().default(false).optional()
 });
 
+
+export const blogQuerySchema = z.object({
+    stream: z.enum(['true','false'])
+    .default('false')
+    .transform(val => val === 'true')
+});
 
 
 // A validator for pagination or filtering
