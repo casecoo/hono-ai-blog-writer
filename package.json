@@ -10,7 +10,7 @@
   "dependencies": {
     "@hono-rate-limiter/cloudflare": "^0.2.2",
     "@hono/zod-validator": "^0.7.1",
-    "hono": "^4.8.4",
+    "hono": "^4.8.9",
     "zod": "^4.0.5"
   },
   "devDependencies": {
