@@ -1,4 +1,4 @@
-import { langMap } from "~/utils/language";
+import { langMap } from "~/utils/constants";
 
 
 export type SupportedLanguage = keyof typeof langMap;

@@ -4,7 +4,7 @@
 import { Context } from 'hono';
 import type { AppContext } from '~/types/env';
 import type { CreateBlogData, ListBlogQuery } from '~/types/blog-type';
-import { langMap } from '~/utils/language';
+import { langMap } from '~/utils/constants';
 import { AIService } from './ai-service';
 
 export async function createBlogRequest(c: Context<AppContext>, data: CreateBlogData) {
