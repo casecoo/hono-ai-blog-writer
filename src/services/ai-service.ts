@@ -4,6 +4,7 @@ import { parseStreamingText } from '~/utils/helpers';
 import { SYSTEM_PROMPT } from '~/utils/constants';
 import { AppContext } from '~/types/env';
 import { handleParsed } from '~/utils/helpers';
+import { StreamingError} from '~/utils/streaming-error';
 
 
 export class AIService {
@@ -50,81 +51,114 @@ export class AIService {
   }
 
   async *generateBlogStream(strPrompt: string): AsyncGenerator<
-    { type: 'title'; value: string } |
-    { type: 'content'; value: string } |
-    { type: 'tags'; value: string[] } |
-    { type: 'complete'; value: boolean }
-  > {
-    const CLOUDFLARE_ACCOUNT_ID = this.c.env.CLOUDFLARE_ACCOUNT_ID; 
-    const AI_MODEL_NAME = "@cf/meta/llama-3.1-8b-instruct"; 
-    const endpoint = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/${AI_MODEL_NAME}`;
+  { type: 'title'; value: string } |
+  { type: 'content'; value: string } |
+  { type: 'tags'; value: string[] } |
+  { type: 'complete'; value: boolean } |
+  { type: 'error'; value: string }
+> {
+  const { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN } = this.c.env;
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
 
-    const body = JSON.stringify({
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: strPrompt },
-      ],
-      max_tokens: 2048,
-      temperature: 0.7,
-      stream: true,
-    });
+  const body = JSON.stringify({
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: strPrompt },
+    ],
+    max_tokens: 2048,
+    temperature: 0.7,
+    stream: true,
+  });
 
-    const response = await fetch(endpoint, {
+  let response: Response;
+
+  try {
+    response = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${this.c.env.CLOUDFLARE_API_TOKEN}`, 
+        'Authorization': `Bearer ${CLOUDFLARE_API_TOKEN}`,
         'Content-Type': 'application/json',
       },
       body,
     });
+  } catch (err) {
+    throw new StreamingError('Connection to AI service failed.', 'connection', false);
+  }
 
-    if (!response.body) {
-      throw new Error('No response body');
-    }
+  if (!response.body) {
+    throw new StreamingError('AI service response has no body.', 'connection', false);
+  }
 
-    const reader = response.body.getReader();
+  const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let done = false;
   let buffer = '';
   let accumulatedText = '';
   const lastYielded: { title?: string; content?: string; tags?: string[] } = {};
 
-  while (!done) {
-    const { value, done: streamDone } = await reader.read();
-    done = streamDone;
-    if (value) {
-      buffer += decoder.decode(value, { stream: !done });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
+  try {
+    while (!done) {
+      const { value, done: streamDone } = await reader.read();
+      done = streamDone;
+      if (value) {
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
 
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('data:')) {
-          const jsonStr = trimmed.replace('data: ', '');
-          const parsedSections = await this.processJsonLine(jsonStr, accumulatedText, lastYielded);
-          if (parsedSections) {
-            accumulatedText += JSON.parse(jsonStr).response;
-            const chunk = await this.handleParsedSections(parsedSections, lastYielded);
-            if (chunk) {
-              yield chunk;
-              if (chunk.type === 'complete') return;
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('data:')) {
+            try {
+              const jsonStr = trimmed.replace('data: ', '');
+              const parsedSections = await this.processJsonLine(jsonStr, accumulatedText, lastYielded);
+              if (parsedSections) {
+                accumulatedText += JSON.parse(jsonStr).response;
+                const chunk = await this.handleParsedSections(parsedSections, lastYielded);
+                if (chunk) {
+                  yield chunk;
+                  if (chunk.type === 'complete') return;
+                }
+              }
+            } catch (err) {
+              throw new StreamingError('Failed to parse streaming data.', 'parsing', true);
             }
           }
         }
       }
     }
-  }
 
-  // Process if there's any remaining buffer after the stream ends
-  if (buffer.trim().startsWith('data:')) {
-    const jsonStr = buffer.trim().replace('data: ', '');
-    const parsedSections = await this.processJsonLine(jsonStr, accumulatedText, lastYielded);
-    if (parsedSections) {
-      accumulatedText += JSON.parse(jsonStr).response;
-      const chunk = await this.handleParsedSections(parsedSections, lastYielded);
-      if (chunk) yield chunk;
+    // Process any remaining buffer after the stream ends
+    if (buffer.trim().startsWith('data:')) {
+      try {
+        const jsonStr = buffer.trim().replace('data: ', '');
+        const parsedSections = await this.processJsonLine(jsonStr, accumulatedText, lastYielded);
+        if (parsedSections) {
+          accumulatedText += JSON.parse(jsonStr).response;
+          const chunk = await this.handleParsedSections(parsedSections, lastYielded);
+          if (chunk) yield chunk;
+        }
+      } catch (err) {
+        throw new StreamingError('Failed to parse final chunk.', 'parsing', true);
+      }
     }
-  }
+  } catch (error) {
+  const streamingError = error instanceof StreamingError
+    ? error
+    : new StreamingError('Unknown streaming error.', 'parsing', false);
 
+  console.error('Streaming error:', {
+    message: streamingError.message,
+    phase: streamingError.phase,
+    recoverable: streamingError.recoverable,
+    timestamp: new Date().toISOString(),
+  });
+
+  yield {
+    type: 'error',
+    value: 'An error occurred during blog generation. Please try again.',
+  };
+
+  return;
+  }
 }
 }

@@ -7,6 +7,7 @@ import type { AppContext } from '~/types/env';
 import { AIService } from '~/services/ai-service';
 import { langMap } from '~/utils/constants';
 import { CreateBlogData } from '~/types/blog-type';
+import { StreamingError, handleStreamingError } from '~/utils/streaming-error';
 
 
 
@@ -51,16 +52,21 @@ export const blogRoutes = new Hono<AppContext>()
     return stream(c, async (stream) => {
       try {
       stream.onAbort(() => {
-        console.log('❌ Client disconnected.');
+        console.log('Client disconnected.');
       });
   
       for await (const chunk of aiService.generateBlogStream(prompt)) {
-        console.log('📦 Stream chunk:', chunk); // DEBUG
+        console.log('Stream chunk:', chunk); // DEBUG
         await stream.write(`data: ${JSON.stringify(chunk)}\n\n`);
       }
       }
-      catch (err: any) {
-         await stream.write(`data: ${JSON.stringify({ type: 'error', data: err.message })}\n\n`);
+      catch (error) {
+      const streamingError =
+        error instanceof StreamingError
+          ? error
+          : new StreamingError('Unexpected error occurred during streaming.', 'generation', false);
+
+      handleStreamingError(streamingError, stream);
       }
     });
 }
