@@ -7,7 +7,7 @@ export async function callCloudflareAI(
 ): Promise<any> {
   const { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN } = c.env;
 
-  const AI_MODEL_NAME = '@cf/meta/llama-2-7b-chat-int8'
+  const AI_MODEL_NAME = '@cf/meta/llama-3.1-8b-instruct'
   
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/${AI_MODEL_NAME}`;
 
