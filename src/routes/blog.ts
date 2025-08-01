@@ -28,7 +28,6 @@ export const blogRoutes = new Hono<AppContext>()
         const query = c.req.valid('query');
 
         if (query.stream || body.stream) {
-          console.log("stream worked")
           return streamBlogGeneration(c, body);
         }
         return createBlogRequest(c, body);
@@ -56,7 +55,6 @@ export const blogRoutes = new Hono<AppContext>()
       });
   
       for await (const chunk of aiService.generateBlogStream(prompt)) {
-        console.log('Stream chunk:', chunk); // DEBUG
         await stream.write(`data: ${JSON.stringify(chunk)}\n\n`);
       }
       }

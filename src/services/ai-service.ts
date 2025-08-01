@@ -12,7 +12,7 @@ export class AIService {
   private parseStreamingContent = parseStreamingText;
   private handleParsedSections = handleParsed;
 
-  constructor(c: Context) {
+  constructor(c: Context<AppContext>) {
     this.c = c;
   }
 
@@ -28,7 +28,9 @@ export class AIService {
       const newText = accumulatedText + parsed.response;
       return this.parseStreamingContent(newText);
     }
-  } catch (e) {}
+  } catch (e) {
+     console.error('Failed to parse JSON line:', jsonLine, 'Error:', e);
+  }
   return null;
 }
 
@@ -110,9 +112,10 @@ export class AIService {
           if (trimmed.startsWith('data:')) {
             try {
               const jsonStr = trimmed.replace('data: ', '');
+              const parsedJson = JSON.parse(jsonStr);
               const parsedSections = await this.processJsonLine(jsonStr, accumulatedText, lastYielded);
               if (parsedSections) {
-                accumulatedText += JSON.parse(jsonStr).response;
+                accumulatedText += parsedJson.response;
                 const chunk = await this.handleParsedSections(parsedSections, lastYielded);
                 if (chunk) {
                   yield chunk;
@@ -131,9 +134,10 @@ export class AIService {
     if (buffer.trim().startsWith('data:')) {
       try {
         const jsonStr = buffer.trim().replace('data: ', '');
-        const parsedSections = await this.processJsonLine(jsonStr, accumulatedText, lastYielded);
-        if (parsedSections) {
-          accumulatedText += JSON.parse(jsonStr).response;
+        const parsedJson = JSON.parse(jsonStr);
+              const parsedSections = await this.processJsonLine(jsonStr, accumulatedText, lastYielded);
+              if (parsedSections) {
+                accumulatedText += parsedJson.response;
           const chunk = await this.handleParsedSections(parsedSections, lastYielded);
           if (chunk) yield chunk;
         }

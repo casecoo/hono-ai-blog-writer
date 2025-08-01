@@ -8,12 +8,14 @@ export function parseStreamingText(text: string): {
     const titleMatch = text.match(/Title:\s*(.+)/i);
     const contentMatch = text.match(/Content:\s*([\s\S]+?)(?=Tags:|$)/i);
     const tagsMatch = text.match(/Tags:\s*(.+)/i);
+    // Expected average length of content used to compute progress ratio
+    const EXPECTED_TEXT_LENGTH = 2000;
   
     return {
       title: titleMatch?.[1],
       content: contentMatch?.[1],
       tags: tagsMatch?.[1]?.split(',').map(t => t.trim()),
-      progress: text.length / 2000, 
+      progress: text.length / EXPECTED_TEXT_LENGTH, 
       isComplete: !!tagsMatch,
     };
   }
