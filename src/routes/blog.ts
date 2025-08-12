@@ -5,7 +5,6 @@ import { blogQuerySchema, createBlogSchema, listBlogSchema } from '~/validation/
 import { createBlogRequest, listBlogRequests } from '~/services/blog-generator';
 import type { AppContext } from '~/types/env';
 import { AIService } from '~/services/ai-service';
-import { langMap } from '~/utils/constants';
 import { CreateBlogData } from '~/types/blog-type';
 import { StreamingError, handleStreamingError } from '~/utils/streaming-error';
 
@@ -42,11 +41,10 @@ export const blogRoutes = new Hono<AppContext>()
     c.header('Connection', 'keep-alive');
   
     const aiService = new AIService(c);
-    const language = langMap[data.language] || 'Unknown';
-  
-    const prompt = `Product: ${data.productTitle}
-    ${data.productDescription ? `Description: ${data.productDescription}` : ''}
-    Language: ${language}`;
+    const prompt = aiService.buildPrompt(data);
+    if (!prompt) {
+    throw new Error('Failed to build AI prompt'); 
+  }
   
     return stream(c, async (stream) => {
       try {

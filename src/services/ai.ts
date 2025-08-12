@@ -26,5 +26,5 @@ export async function callCloudflareAI(
     throw new Error(`AI request failed with status ${res.status}: ${error}`);
   }
 
-  return res.json();
+  return res;
 }

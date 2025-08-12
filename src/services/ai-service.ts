@@ -5,6 +5,8 @@ import { SYSTEM_PROMPT } from '~/utils/constants';
 import { AppContext } from '~/types/env';
 import { handleParsed } from '~/utils/helpers';
 import { StreamingError} from '~/utils/streaming-error';
+import { CreateBlogData } from '~/types/blog-type';
+import { langMap } from '~/utils/constants';
 
 
 export class AIService {
@@ -34,6 +36,17 @@ export class AIService {
   return null;
 }
 
+   buildPrompt(data: CreateBlogData) : string {
+
+  const language = langMap[data.language] || 'Unknown';
+  const prompt = `Product: ${data.productTitle}
+  ${data.productDescription ? `Description: ${data.productDescription}` : ''}
+  Language: ${language}`;
+
+  return prompt;
+
+}
+
 
   async generateBlogPost(prompt: string): Promise<string> {
     const body = {
@@ -42,7 +55,8 @@ export class AIService {
         { role: 'user', content: prompt },
       ],
     };
-    const data = await callCloudflareAI(this.c, body);
+    const res = await callCloudflareAI(this.c, body);
+    const data = await res.json();
 
     if (data?.result?.response) {
       return data.result.response;
@@ -62,7 +76,7 @@ export class AIService {
   const { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN } = this.c.env;
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
 
-  const body = JSON.stringify({
+  const body = {
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: strPrompt },
@@ -70,19 +84,12 @@ export class AIService {
     max_tokens: 2048,
     temperature: 0.7,
     stream: true,
-  });
+  };
 
   let response: Response;
 
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${CLOUDFLARE_API_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body,
-    });
+    response = await callCloudflareAI(this.c, body);
   } catch (err) {
     throw new StreamingError('Connection to AI service failed.', 'connection', false);
   }

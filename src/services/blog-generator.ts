@@ -1,10 +1,6 @@
-// Fixed the D1Database type error by using this line
-/// <reference types="@cloudflare/workers-types" />
-
 import { Context } from 'hono';
 import type { AppContext } from '~/types/env';
 import type { CreateBlogData, ListBlogQuery } from '~/types/blog-type';
-import { langMap } from '~/utils/constants';
 import { AIService } from './ai-service';
 
 export async function createBlogRequest(c: Context<AppContext>, data: CreateBlogData) {
@@ -49,12 +45,10 @@ export async function listBlogRequests(c: Context<AppContext>, queryParams: List
 export async function createBlogWithAI(c: Context<AppContext>, data: CreateBlogData) {
   const aiService = new AIService(c);
   
-  const language = langMap[data.language] || 'Unknown'
-
-  const prompt = `Product: ${data.productTitle}
-${data.productDescription ? `Description: ${data.productDescription}` : ''}
-Language: ${language}`;
-
+  const prompt = aiService.buildPrompt(data);
+  if (!prompt) {
+    throw new Error('Failed to build AI prompt'); 
+  }
   const content = await aiService.generateBlogPost(prompt);
   return content;
 }
