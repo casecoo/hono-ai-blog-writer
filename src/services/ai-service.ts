@@ -73,9 +73,7 @@ export class AIService {
   { type: 'complete'; value: boolean } |
   { type: 'error'; value: string }
 > {
-  const { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN } = this.c.env;
-  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
-
+  
   const body = {
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
